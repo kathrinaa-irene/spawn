@@ -286,6 +286,19 @@ export const contentWorkflowInspectCommand = z
       ),
   })
   .strict();
+// signature_snapshot and an issue's node_id/input are identifiers copied
+// from the inspected graph: a value that renders as nothing (blank,
+// Default_Ignorable / U+2800 / White_Space / Cc / U+FFF9-U+FFFB /
+// U+13430-U+1343F) names no snapshot/node/input, and omitting the optional
+// issue fields already spells "none". No trim: visible values are stored
+// byte for byte.
+const visibleField = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((value) => value.replace(/[\p{Default_Ignorable_Code_Point}\p{White_Space}\u2800\p{Cc}\uFFF9-\uFFFB\u{13430}-\u{1343F}]/gu, "").length > 0, {
+      message: "Text must contain visible characters",
+    });
 export const comfyGraphInspection = z
   .object({
     inspection_version: z.literal("comfy-inspection-v1"),
@@ -294,7 +307,7 @@ export const comfyGraphInspection = z
     execution_status: z.literal("not_admitted"),
     node_count: z.number().int().nonnegative(),
     link_count: z.number().int().nonnegative(),
-    signature_snapshot: z.string().max(200),
+    signature_snapshot: visibleField(200),
     classes: z
       .array(
         z
@@ -313,8 +326,8 @@ export const comfyGraphInspection = z
           .object({
             severity: z.enum(["error", "warning"]),
             code: z.string().trim().min(1).max(80),
-            node_id: z.string().max(160).optional(),
-            input: z.string().max(160).optional(),
+            node_id: visibleField(160).optional(),
+            input: visibleField(160).optional(),
             message: z.string().trim().min(1).max(500),
           })
           .strict(),
